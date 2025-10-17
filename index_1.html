@@ -1,0 +1,639 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>LLMGPT Interview Assistant - AI-Powered Career Success</title>
+    <link rel="stylesheet" href="style.css">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdn.socket.io/4.7.2/socket.io.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/axios/dist/axios.min.js"></script>
+    <!-- Google Sign-In SDK -->
+    <script src="https://accounts.google.com/gsi/client" async defer></script>
+    <meta name="google-signin-client_id" content="your-google-client-id.googleusercontent.com">
+</head>
+<body>
+    <!-- Loading Overlay -->
+    <div class="loading-overlay hidden" id="loadingOverlay">
+        <div class="loading-content">
+            <div class="loading-spinner"></div>
+            <p id="loadingText">Connecting to LLMGPT servers...</p>
+        </div>
+    </div>
+
+    <!-- Connection Status -->
+    <div class="connection-status" id="connectionStatus">
+        <div class="status-indicator connecting" id="statusIndicator"></div>
+        <span id="statusText">Connecting to backend...</span>
+    </div>
+
+    <!-- Navigation -->
+    <nav class="navbar">
+        <div class="nav-container">
+            <div class="nav-brand">
+                <div class="logo-container">
+                    <i class="fas fa-robot logo-icon"></i>
+                </div>
+                <span class="brand-text">LLMGPT Interview Assistant</span>
+            </div>
+            <div class="nav-menu">
+                <button class="theme-toggle" id="themeToggle">
+                    <i class="fas fa-moon"></i>
+                </button>
+                <div class="user-menu hidden" id="userMenu">
+                    <div class="user-avatar" id="userAvatar">
+                        <img id="userProfileImg" class="user-profile-img hidden" alt="Profile">
+                        <div class="user-initials" id="userInitials">U</div>
+                    </div>
+                    <span class="user-name" id="userName">User</span>
+                    <button class="btn btn--outline btn--sm" id="logoutBtn">
+                        <i class="fas fa-sign-out-alt"></i>
+                        Logout
+                    </button>
+                </div>
+                <div class="auth-menu" id="authMenu">
+                    <button class="btn btn--outline" id="loginBtn">Login</button>
+                    <button class="btn btn--primary" id="registerBtn">Register</button>
+                </div>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Authentication Modal -->
+    <div class="modal hidden" id="authModal">
+        <div class="modal-content auth-modal-content">
+            <div class="modal-header">
+                <h3 id="authTitle">Welcome to LLMGPT</h3>
+                <button class="modal-close" id="closeAuthBtn">
+                    <i class="fas fa-times"></i>
+                </button>
+            </div>
+            <div class="modal-body">
+                <!-- Google Sign-In Button -->
+                <div class="google-signin-section" id="googleSigninSection">
+                    <div id="g_id_onload"
+                         data-client_id="your-google-client-id.googleusercontent.com"
+                         data-callback="handleCredentialResponse"
+                         data-auto_prompt="false">
+                    </div>
+                    <div class="g_id_signin google-signin-button"
+                         data-type="standard"
+                         data-size="large"
+                         data-theme="outline"
+                         data-text="sign_in_with"
+                         data-shape="rectangular"
+                         data-logo_alignment="left">
+                    </div>
+                    <div class="auth-divider">
+                        <span>or</span>
+                    </div>
+                </div>
+
+                <!-- Login Form -->
+                <form id="loginForm" class="auth-form">
+                    <div class="form-group">
+                        <label class="form-label" for="loginEmail">Email Address</label>
+                        <input type="email" class="form-control" id="loginEmail" required autocomplete="email" placeholder="Enter your email">
+                        <div class="field-error hidden" id="loginEmailError"></div>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label" for="loginPassword">Password</label>
+                        <div class="password-input-wrapper">
+                            <input type="password" class="form-control" id="loginPassword" required autocomplete="current-password" placeholder="Enter your password">
+                            <button type="button" class="password-toggle" id="loginPasswordToggle">
+                                <i class="fas fa-eye"></i>
+                            </button>
+                        </div>
+                        <div class="field-error hidden" id="loginPasswordError"></div>
+                    </div>
+                    <div class="form-options">
+                        <label class="checkbox-label">
+                            <input type="checkbox" id="rememberMe">
+                            <span class="checkmark"></span>
+                            Remember me
+                        </label>
+                        <button type="button" class="forgot-password-link" id="forgotPasswordBtn">Forgot Password?</button>
+                    </div>
+                    <button type="submit" class="btn btn--primary btn--full-width auth-submit-btn" id="loginSubmitBtn">
+                        <i class="fas fa-sign-in-alt"></i>
+                        Sign In
+                        <div class="btn-spinner hidden"></div>
+                    </button>
+                </form>
+
+                <!-- Register Form -->
+                <form id="registerForm" class="auth-form hidden">
+                    <div class="form-group">
+                        <label class="form-label" for="registerName">Full Name</label>
+                        <input type="text" class="form-control" id="registerName" required autocomplete="name" placeholder="Enter your full name">
+                        <div class="field-error hidden" id="registerNameError"></div>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label" for="registerEmail">Email Address</label>
+                        <input type="email" class="form-control" id="registerEmail" required autocomplete="email" placeholder="Enter your email">
+                        <div class="field-error hidden" id="registerEmailError"></div>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label" for="registerPassword">Password</label>
+                        <div class="password-input-wrapper">
+                            <input type="password" class="form-control" id="registerPassword" required autocomplete="new-password" placeholder="Create a password">
+                            <button type="button" class="password-toggle" id="registerPasswordToggle">
+                                <i class="fas fa-eye"></i>
+                            </button>
+                        </div>
+                        <div class="password-strength" id="passwordStrength">
+                            <div class="strength-bar">
+                                <div class="strength-fill" id="strengthFill"></div>
+                            </div>
+                            <span class="strength-text" id="strengthText">Password strength</span>
+                        </div>
+                        <div class="field-error hidden" id="registerPasswordError"></div>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label" for="confirmPassword">Confirm Password</label>
+                        <div class="password-input-wrapper">
+                            <input type="password" class="form-control" id="confirmPassword" required autocomplete="new-password" placeholder="Confirm your password">
+                            <button type="button" class="password-toggle" id="confirmPasswordToggle">
+                                <i class="fas fa-eye"></i>
+                            </button>
+                        </div>
+                        <div class="field-error hidden" id="confirmPasswordError"></div>
+                    </div>
+                    <div class="form-group">
+                        <label class="checkbox-label">
+                            <input type="checkbox" id="agreeTerms" required>
+                            <span class="checkmark"></span>
+                            I agree to the <a href="#" class="terms-link" target="_blank">Terms of Service</a> and <a href="#" class="terms-link" target="_blank">Privacy Policy</a>
+                        </label>
+                    </div>
+                    <button type="submit" class="btn btn--primary btn--full-width auth-submit-btn" id="registerSubmitBtn">
+                        <i class="fas fa-user-plus"></i>
+                        Create Account
+                        <div class="btn-spinner hidden"></div>
+                    </button>
+                </form>
+
+                <!-- Password Reset Form -->
+                <form id="resetPasswordForm" class="auth-form hidden">
+                    <div class="reset-password-info">
+                        <i class="fas fa-key reset-icon"></i>
+                        <h4>Reset Your Password</h4>
+                        <p>Enter your email address and we'll send you instructions to reset your password.</p>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label" for="resetEmail">Email Address</label>
+                        <input type="email" class="form-control" id="resetEmail" required placeholder="Enter your email">
+                        <div class="field-error hidden" id="resetEmailError"></div>
+                    </div>
+                    <button type="submit" class="btn btn--primary btn--full-width auth-submit-btn" id="resetSubmitBtn">
+                        <i class="fas fa-paper-plane"></i>
+                        Send Reset Instructions
+                        <div class="btn-spinner hidden"></div>
+                    </button>
+                    <button type="button" class="btn btn--outline btn--full-width" id="backToLoginBtn">
+                        <i class="fas fa-arrow-left"></i>
+                        Back to Login
+                    </button>
+                </form>
+
+                <div class="auth-switch">
+                    <p id="authSwitchText">Don't have an account?</p>
+                    <button id="authSwitchBtn" class="auth-switch-link">Sign up</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Email Verification Modal -->
+    <div class="modal hidden" id="emailVerificationModal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3>Verify Your Email</h3>
+                <button class="modal-close" id="closeVerificationBtn">
+                    <i class="fas fa-times"></i>
+                </button>
+            </div>
+            <div class="modal-body">
+                <div class="verification-content">
+                    <i class="fas fa-envelope-open verification-icon"></i>
+                    <h4>Check your email!</h4>
+                    <p id="verificationMessage">We've sent a verification link to your email address. Please click the link to activate your account.</p>
+                    <div class="verification-actions">
+                        <button class="btn btn--primary" id="resendVerificationBtn">
+                            <i class="fas fa-redo"></i>
+                            Resend Email
+                        </button>
+                        <button class="btn btn--outline" id="changeEmailBtn">
+                            <i class="fas fa-edit"></i>
+                            Change Email
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Hero Section -->
+    <section class="hero" id="hero">
+        <div class="hero-background">
+            <div class="particle" style="--i: 1"></div>
+            <div class="particle" style="--i: 2"></div>
+            <div class="particle" style="--i: 3"></div>
+            <div class="particle" style="--i: 4"></div>
+            <div class="particle" style="--i: 5"></div>
+        </div>
+        <div class="hero-content">
+            <div class="hero-text">
+                <h1 class="hero-title">Master Your Next Interview with AI</h1>
+                <p class="hero-subtitle">Revolutionary AI-powered interview preparation with real-time coaching, emotion analysis, and personalized career guidance</p>
+                <div class="hero-features">
+                    <div class="hero-feature">
+                        <i class="fas fa-brain"></i>
+                        <span>AI-Powered Coaching</span>
+                    </div>
+                    <div class="hero-feature">
+                        <i class="fas fa-chart-line"></i>
+                        <span>Real-time Analytics</span>
+                    </div>
+                    <div class="hero-feature">
+                        <i class="fas fa-users"></i>
+                        <span>Live Practice Sessions</span>
+                    </div>
+                </div>
+                <div class="hero-actions">
+                    <button class="btn btn--hero-primary" id="startJourneyBtn">
+                        <i class="fas fa-rocket"></i>
+                        Start Your Journey
+                    </button>
+                    <button class="btn btn--hero-secondary" id="watchDemoBtn">
+                        <i class="fas fa-play"></i>
+                        Watch Demo
+                    </button>
+                </div>
+            </div>
+            <div class="hero-avatar">
+                <div class="ai-avatar" id="aiAvatar">
+                    <div class="avatar-circle">
+                        <i class="fas fa-robot"></i>
+                    </div>
+                    <div class="avatar-speech-bubble">
+                        <p>Hi! I'm Aria, your AI interview coach. Ready to ace your next interview?</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Dashboard Section -->
+    <section class="dashboard hidden" id="dashboard">
+        <div class="container">
+            <!-- User Stats Header -->
+            <div class="stats-header">
+                <div class="user-welcome">
+                    <h2 id="welcomeMessage">Welcome back! <span class="wave">👋</span></h2>
+                    <p id="userLevel">Level 1 Beginner • 0 XP Points</p>
+                </div>
+                <div class="level-progress">
+                    <div class="level-badge">
+                        <span class="level-number" id="levelNumber">1</span>
+                        <span class="level-text">Beginner</span>
+                    </div>
+                    <div class="xp-progress">
+                        <div class="xp-bar">
+                            <div class="xp-fill" id="xpFill" style="width: 0%"></div>
+                        </div>
+                        <span class="xp-text" id="xpText">500 XP to Level 2</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Backend Status Card -->
+            <div class="backend-status-card" id="backendStatusCard">
+                <div class="backend-status-content">
+                    <div class="status-icon" id="backendStatusIcon">
+                        <i class="fas fa-server"></i>
+                    </div>
+                    <div class="status-info">
+                        <h4 id="backendStatusTitle">Backend Connection</h4>
+                        <p id="backendStatusMessage">Attempting to connect to backend services...</p>
+                    </div>
+                    <button class="btn btn--sm btn--outline" id="retryConnectionBtn">
+                        <i class="fas fa-redo"></i>
+                        Retry
+                    </button>
+                </div>
+            </div>
+
+            <!-- Quick Stats Cards -->
+            <div class="quick-stats">
+                <div class="stat-card">
+                    <div class="stat-icon success">
+                        <i class="fas fa-chart-line"></i>
+                    </div>
+                    <div class="stat-content">
+                        <h3 id="successRate">0%</h3>
+                        <p>Success Rate</p>
+                    </div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-icon primary">
+                        <i class="fas fa-clipboard-list"></i>
+                    </div>
+                    <div class="stat-content">
+                        <h3 id="interviewsCompleted">0</h3>
+                        <p>Interviews Completed</p>
+                    </div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-icon warning">
+                        <i class="fas fa-medal"></i>
+                    </div>
+                    <div class="stat-content">
+                        <h3 id="badgesEarned">0</h3>
+                        <p>Badges Earned</p>
+                    </div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-icon info">
+                        <i class="fas fa-clock"></i>
+                    </div>
+                    <div class="stat-content">
+                        <h3 id="totalTime">0h</h3>
+                        <p>Practice Time</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Main Features Grid -->
+            <div class="features-grid">
+                <!-- AI Interview Practice -->
+                <div class="feature-card">
+                    <div class="feature-header">
+                        <div class="feature-icon">
+                            <i class="fas fa-microphone"></i>
+                        </div>
+                        <h3>AI Interview Practice</h3>
+                    </div>
+                    <p>Practice with our advanced AI that adapts to your responses and provides real-time feedback</p>
+                    <button class="btn btn--primary btn--full-width" id="startPracticeBtn">
+                        <i class="fas fa-play"></i>
+                        Start Practice
+                    </button>
+                </div>
+
+                <!-- Live Interview Session -->
+                <div class="feature-card">
+                    <div class="feature-header">
+                        <div class="feature-icon">
+                            <i class="fas fa-video"></i>
+                        </div>
+                        <h3>Live Interview Session</h3>
+                    </div>
+                    <div class="live-session-status">
+                        <div class="session-indicator" id="sessionIndicator">
+                            <div class="indicator-dot"></div>
+                            <span id="sessionStatus">Not Active</span>
+                        </div>
+                        <div class="session-stats" id="sessionStats">
+                            <div class="stat-item">
+                                <span class="stat-label">Time:</span>
+                                <span class="stat-value" id="sessionTime">00:00</span>
+                            </div>
+                            <div class="stat-item">
+                                <span class="stat-label">Questions:</span>
+                                <span class="stat-value" id="questionCount">0/10</span>
+                            </div>
+                        </div>
+                    </div>
+                    <button class="btn btn--primary btn--full-width" id="joinSessionBtn">
+                        <i class="fas fa-play-circle"></i>
+                        Join Live Session
+                    </button>
+                </div>
+
+                <!-- Real-time Analytics -->
+                <div class="feature-card">
+                    <div class="feature-header">
+                        <div class="feature-icon">
+                            <i class="fas fa-brain"></i>
+                        </div>
+                        <h3>Real-time Analytics</h3>
+                    </div>
+                    <div class="analytics-metrics">
+                        <div class="metric-item">
+                            <span>Confidence</span>
+                            <div class="metric-bar">
+                                <div class="metric-fill" id="confidenceBar" style="width: 0%; background: #10B981"></div>
+                            </div>
+                            <span id="confidenceScore">0%</span>
+                        </div>
+                        <div class="metric-item">
+                            <span>Clarity</span>
+                            <div class="metric-bar">
+                                <div class="metric-fill" id="clarityBar" style="width: 0%; background: #3B82F6"></div>
+                            </div>
+                            <span id="clarityScore">0%</span>
+                        </div>
+                        <div class="metric-item">
+                            <span>Response Quality</span>
+                            <div class="metric-bar">
+                                <div class="metric-fill" id="qualityBar" style="width: 0%; background: #F59E0B"></div>
+                            </div>
+                            <span id="qualityScore">0%</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Resume Upload -->
+                <div class="feature-card">
+                    <div class="feature-header">
+                        <div class="feature-icon">
+                            <i class="fas fa-file-upload"></i>
+                        </div>
+                        <h3>Resume Analysis</h3>
+                    </div>
+                    <div class="upload-area" id="uploadArea">
+                        <input type="file" id="resumeUpload" accept=".pdf,.doc,.docx" class="hidden">
+                        <div class="upload-content">
+                            <i class="fas fa-cloud-upload-alt upload-icon"></i>
+                            <p>Drop your resume here or click to browse</p>
+                            <p class="upload-hint">PDF, DOC, DOCX formats supported</p>
+                        </div>
+                    </div>
+                    <div class="upload-status hidden" id="uploadStatus">
+                        <div class="upload-progress">
+                            <div class="progress-bar">
+                                <div class="progress-fill" id="progressFill"></div>
+                            </div>
+                            <span id="uploadProgress">0%</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Interview History -->
+                <div class="feature-card">
+                    <div class="feature-header">
+                        <div class="feature-icon">
+                            <i class="fas fa-history"></i>
+                        </div>
+                        <h3>Interview History</h3>
+                    </div>
+                    <div class="history-list" id="historyList">
+                        <div class="empty-state">
+                            <i class="fas fa-calendar-alt"></i>
+                            <p>No interviews yet. Start your first practice session!</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- AI Coaching -->
+                <div class="feature-card">
+                    <div class="feature-header">
+                        <div class="feature-icon">
+                            <i class="fas fa-comments"></i>
+                        </div>
+                        <h3>AI Coaching</h3>
+                    </div>
+                    <div class="coaching-chat" id="coachingChat">
+                        <div class="chat-messages" id="chatMessages">
+                            <div class="chat-message ai-message">
+                                <div class="message-avatar">
+                                    <i class="fas fa-robot"></i>
+                                </div>
+                                <div class="message-content">
+                                    <p>Hello! I'm ready to provide personalized coaching based on your performance.</p>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="chat-input">
+                            <input type="text" placeholder="Ask me anything about interviews..." id="chatInput" class="form-control">
+                            <button id="sendMessage" class="btn btn--primary">
+                                <i class="fas fa-paper-plane"></i>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Analytics Chart -->
+            <div class="analytics-section">
+                <h3>Performance Analytics</h3>
+                <div class="chart-container" style="position: relative; height: 400px;">
+                    <canvas id="performanceChart"></canvas>
+                </div>
+            </div>
+
+            <!-- Back to Hero Button -->
+            <div style="text-align: center; margin-top: 2rem;">
+                <button class="btn btn--outline" id="backToHeroBtn">
+                    <i class="fas fa-arrow-left"></i>
+                    Back to Home
+                </button>
+            </div>
+        </div>
+    </section>
+
+    <!-- Interview Practice Modal -->
+    <div class="modal hidden" id="interviewModal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3>AI Interview Practice</h3>
+                <button class="modal-close" id="closeInterviewBtn">
+                    <i class="fas fa-times"></i>
+                </button>
+            </div>
+            <div class="modal-body">
+                <div class="interview-setup">
+                    <div class="setup-option">
+                        <label>Interview Type</label>
+                        <select class="form-control" id="interviewType">
+                            <option value="technical">Technical Interview</option>
+                            <option value="behavioral">Behavioral Interview</option>
+                            <option value="system-design">System Design</option>
+                            <option value="leadership">Leadership Interview</option>
+                        </select>
+                    </div>
+                    <div class="setup-option">
+                        <label>Difficulty Level</label>
+                        <select class="form-control" id="difficultyLevel">
+                            <option value="beginner">Beginner</option>
+                            <option value="intermediate" selected>Intermediate</option>
+                            <option value="advanced">Advanced</option>
+                            <option value="expert">Expert</option>
+                        </select>
+                    </div>
+                    <div class="setup-option">
+                        <label>Duration (minutes)</label>
+                        <select class="form-control" id="duration">
+                            <option value="15">15 minutes</option>
+                            <option value="30" selected>30 minutes</option>
+                            <option value="45">45 minutes</option>
+                            <option value="60">60 minutes</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="interview-features">
+                    <div class="feature-toggle">
+                        <input type="checkbox" id="realTimeAnalysis" checked>
+                        <label for="realTimeAnalysis">Real-time Analysis</label>
+                    </div>
+                    <div class="feature-toggle">
+                        <input type="checkbox" id="aiCoaching" checked>
+                        <label for="aiCoaching">AI Coaching</label>
+                    </div>
+                    <div class="feature-toggle">
+                        <input type="checkbox" id="recordSession">
+                        <label for="recordSession">Record Session</label>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn--outline" id="cancelInterviewBtn">Cancel</button>
+                <button class="btn btn--primary" id="beginInterviewBtn">
+                    <i class="fas fa-play"></i>
+                    Start Interview
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Notification Container -->
+    <div class="notification-container" id="notificationContainer"></div>
+
+    <!-- Footer -->
+    <footer class="footer">
+        <div class="container">
+            <div class="footer-content">
+                <div class="footer-section">
+                    <h4>LLMGPT Interview Assistant</h4>
+                    <p>Empowering careers with AI-powered interview preparation</p>
+                </div>
+                <div class="footer-section">
+                    <h4>Features</h4>
+                    <ul>
+                        <li><a href="#" class="footer-link">AI Practice Sessions</a></li>
+                        <li><a href="#" class="footer-link">Real-time Analytics</a></li>
+                        <li><a href="#" class="footer-link">Resume Analysis</a></li>
+                        <li><a href="#" class="footer-link">Performance Tracking</a></li>
+                    </ul>
+                </div>
+                <div class="footer-section">
+                    <h4>Support</h4>
+                    <ul>
+                        <li><a href="#" class="footer-link">Help Center</a></li>
+                        <li><a href="#" class="footer-link">Contact Us</a></li>
+                        <li><a href="#" class="footer-link">Privacy Policy</a></li>
+                        <li><a href="#" class="footer-link">Terms of Service</a></li>
+                    </ul>
+                </div>
+            </div>
+            <div class="footer-bottom">
+                <p>&copy; 2025 LLMGPT Interview Assistant. All rights reserved.</p>
+            </div>
+        </div>
+    </footer>
+
+    <script src="app.js"></script>
+</body>
+</html>
